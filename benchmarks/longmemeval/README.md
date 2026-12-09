@@ -19,14 +19,63 @@ is [xiaowu0162/longmemeval-cleaned](https://huggingface.co/datasets/xiaowu0162/l
 | full-context          | The whole dated history in the prompt (the ceiling). |
 | semantic-only         | Sessions indexed as documents; the top retrieved chunks. |
 | episodic              | Sessions consolidated with ctxvault.consolidation; episodes that held as of the question date. |
-| episodic+semantic     | Facts first, text as fallback. Reserved for the follow-up PR after this harness merges (using #76). |
+| episodic+semantic     | Facts first, then their verified transcript spans, then date-filtered transcript search for details extraction missed. |
 
-Each question gets a fresh vault. Sessions are ingested in date order, with
+Each question gets fresh vaults. Semantic sessions use date-aware `write_session`
+ingestion, so chunks carry the conversation dates rather than file mtimes.
+Semantic retrieval only admits sessions ending at or before the question
+instant. Sessions are ingested in date order, with
 at= set to the session date (replay in transaction time). The question is
 then asked as of question_date. When that clock falls earlier on the same
 day as the last session — a known LongMemEval annotation quirk — the harness
 follows the official clarification and treats the question as immediately
 after that session.
+
+Every memory vault, including episodic facts, uses
+`sentence-transformers/all-MiniLM-L6-v2` unless `--embedding-model` overrides it.
+The same model recorded in the manifest embeds facts for both retrieval and
+consolidation candidate lookup. Episodic runs made before this fix without an
+explicit embedding flag used keyword scoring despite the manifest's default
+model name; regenerate those results in a new run rather than resuming them.
+
+Combined replay creates both vaults explicitly in the fresh local registry and
+uses a `ConsolidationConfig` with `consolidate_session` to keep
+facts and source text linked by public chunk references. The fresh local
+vaults never reuse a same-named global vault. It reads episodes as
+of the question instant, then resolves those episodes' references. Facts
+come first in the answer prompt; the verified transcript spans are fallback
+for details the facts omitted. Repeated references to a chunk are included
+once. Changed, missing, refused or unreachable sources contribute no text.
+A claim that cites no turn gets no invented reference. After cited spans,
+the harness searches the transcripts with the question, using the same session
+date filter as `semantic-only`, and fills the remaining chunk slots with unique
+hits. This can reach details from a session extraction dropped entirely.
+There is no score threshold across vaults.
+
+Two budgets, both recorded in the manifest. `--n-results` (default 8) is the
+number of transcript chunks: what `semantic-only` reads, and the fallback in
+combined mode. `--n-facts` (default 30) is the number of episodes the two
+episodic configurations read. They are separate because the units are not
+alike: a fact is one sentence, about a tenth of a chunk, so one count for both
+would give facts a tenth of the context. Neither is a token budget: compare
+configurations on the reported tokens per question. **Report both with every
+result**, alongside the embedding model.
+
+With the default model's roughly 256-token chunk window, 8 chunks are a
+fraction of even the oracle evidence; `semantic-only` does not receive the
+whole history as `full-context` does. For broader coverage raise `--n-results`
+and report it.
+
+Both stores are closed before removing the question's temporary directory.
+
+Answer prompt version `lme-answer-5` is shared by all four configurations. It
+tells the model that facts about the user come from the memory, to list the
+relevant items with their dates before a question about dates, order or
+counts, to answer a request for a suggestion from the preferences the memory
+shows, and to say it does not know only when the memory has nothing on what is
+asked. It ends with an `Answer:` line; the judge reads the whole reply, as the
+official script does. Runs made with different answer prompt versions are not
+comparable, and a run cannot be resumed across them.
 
 ## Commands
 
@@ -48,6 +97,10 @@ python -m benchmarks.longmemeval \
 
 python -m benchmarks.longmemeval \
   --config episodic --split oracle --limit 5 --resume \
+  --answer-model qwen2.5:7b --extract-model qwen2.5:7b --judge-model qwen2.5:7b
+
+python -m benchmarks.longmemeval \
+  --config episodic+semantic --split oracle --limit 5 --resume \
   --answer-model qwen2.5:7b --extract-model qwen2.5:7b --judge-model qwen2.5:7b
 ```
 
@@ -96,13 +149,26 @@ Merge every complete folder under results/:
 python -m benchmarks.longmemeval.report
 ```
 
+## Pilots and traces
+
+The splits are sorted by question type, so `--limit 20` on oracle is twenty
+temporal-reasoning questions. For a pilot that covers every type use
+`--per-type N`: the first N questions of each type, with abstention
+questions (`_abs`) counted as a type of their own.
+
+`--trace` also writes `_trace.jsonl` next to the results: for each question,
+the memory the answer model was given, its reply and the expected answer. It
+is what tells a retrieval miss (the answer was not in the memory) from a
+reasoning error (it was). The file holds dataset text, is ignored by git, and
+is not part of a contributed run.
+
 ## Output
 
 Each run writes benchmarks/longmemeval/results/<run-name>/:
 
 - hypotheses.jsonl: one line per question, {"question_id": ..., "hypothesis": ...}, accepted as is by the official LongMemEval evaluation script.
 - manifest.json: ctxvault commit, config, split, question count, extraction / answer / judge models, prompt version, cumulative token counts (in and out, per stage), cumulative wall time, `n_results`, embedding model (`null` for full-context), dataset SHA-256.
-  Episodic manifests also contain cumulative `extraction_diagnostics`: `sessions_consolidated`, `sessions_with_unparseable_reply`, `claims_written` and `claims_rejected`. An unparseable reply is one without a usable claims list, distinct from a valid empty list. Written claims count applied writes, confirmations, revisions and supersessions once per claim (not the secondary dispute operation). Rejected claims count schema/kind rejections and refused primary writes; an unparseable reply has no countable claims and is tracked separately.
+  Episodic and combined manifests also contain cumulative `extraction_diagnostics`: `sessions_consolidated`, `sessions_with_unparseable_reply`, `claims_written` and `claims_rejected`. An unparseable reply is one without a usable claims list, distinct from a valid empty list. Written claims count applied writes, confirmations, revisions and supersessions once per claim (not the secondary dispute operation). Rejected claims count schema/kind rejections and refused primary writes; an unparseable reply has no countable claims and is tracked separately.
 - scores.json: overall accuracy and accuracy per question type, from the judge model (the official yes/no prompt) and from a deterministic grader (every content word of the gold answer appears in the hypothesis). The grader is `null` for abstention (`_abs`) and `single-session-preference` questions, whose gold answers are explanations or rubrics; they do not enter grader accuracy or the disagreement list. The questions where both graders apply and disagree are listed.
 
 The report includes the split column so oracle, `s`, `m` and custom runs remain distinguishable. A run with a missing or incomplete manifest is not merged by report. Anyone
