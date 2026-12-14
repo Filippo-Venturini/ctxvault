@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from pathlib import Path
 import pytest
 from ctxvault.core import vault_router
@@ -501,6 +503,18 @@ def test_query_threads_vault_embedding_model(mock_global_config, monkeypatch):
     vault_router.query(text="anything", vault_name="qry_vault")
     assert seen == ["all-mpnet-base-v2"]
 
+@pytest.mark.parametrize("entry_point", ["ctxvault", "ctxvault.cli.app", "ctxvault.api.app", "ctxvault.mcp.server"])
+def test_starting_up_does_not_load_the_model_libraries(entry_point):
+    # In a fresh interpreter: this test session has already loaded them.
+    # They take seconds to import, and a start that embeds nothing must not pay for them.
+    probe = (
+        f"import sys, {entry_point}; "
+        "print(sorted({'sentence_transformers', 'transformers', 'torch'} & set(sys.modules)))"
+    )
+    result = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True)
+
+    assert result.stdout.strip() == "[]"
+
 def test_get_model_caches_per_name_and_defaults(monkeypatch):
     import ctxvault.core.embedding as embedding
 
@@ -509,7 +523,8 @@ def test_get_model_caches_per_name_and_defaults(monkeypatch):
         def __init__(self, name):
             self.name = name
             created.append(name)
-    monkeypatch.setattr(embedding, "SentenceTransformer", FakeSentenceTransformer)
+    # get_model imports the class where it loads a model, so it is replaced at its source
+    monkeypatch.setattr("sentence_transformers.SentenceTransformer", FakeSentenceTransformer)
     monkeypatch.setattr(embedding, "_MODELS", {})
 
     first = embedding.get_model("model-a")
