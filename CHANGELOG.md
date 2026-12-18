@@ -16,6 +16,7 @@ All notable changes to CtxVault are documented here. The format follows
 
 ### Changed
 
+- **Starting up no longer loads the embedding libraries.** `sentence-transformers` and `transformers` are imported when a model is first loaded, not when CtxVault is: the CLI, the HTTP API and the MCP server start in about half a second instead of four, and a process that only reads episodic or skill vaults never loads them. In 0.10.0 and 0.10.1 every start paid for them.
 - **Consolidation prompts are `en-3`.** Extraction also keeps what a question or request shows about the person asking (what they work on, use, own, plan or like), and the specific things an assistant told them that they may come back to (a recommended name, a figure, a schedule). Found on a real LongMemEval pilot, where sessions made only of requests produced no facts.
 
 ### Fixed
