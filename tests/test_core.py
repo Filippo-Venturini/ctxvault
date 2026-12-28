@@ -629,3 +629,22 @@ def test_a_vault_whose_folder_is_gone_can_still_be_purged(mock_vault_config):
     vault_router.purge_vault("test_vault")
 
     assert all(v["name"] != "test_vault" for v in config.get_vaults())
+
+def test_docx_paragraphs_do_not_run_into_each_other(tmp_path):
+    from docx import Document
+    from ctxvault.utils.text_extraction import extract_text
+    path = tmp_path / "policy.docx"
+    document = Document()
+    for paragraph in ("Refund policy", "Refunds take five days", "", "Contact support"):
+        document.add_paragraph(paragraph)
+    document.save(str(path))
+
+    assert extract_text(str(path)) == ("Refund policy\n\nRefunds take five days\n\nContact support", ".docx")
+
+def test_pdf_pages_do_not_run_into_each_other(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from ctxvault.utils import text_extraction
+    pages = [SimpleNamespace(extract_text=lambda text=text: text) for text in ("ends here ", "", "Starts here")]
+    monkeypatch.setattr(text_extraction, "PdfReader", lambda stream: SimpleNamespace(pages=pages))
+
+    assert text_extraction.extract_text(str(tmp_path / "two.pdf")) == ("ends here\nStarts here", ".pdf")

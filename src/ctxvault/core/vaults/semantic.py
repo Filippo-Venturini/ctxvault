@@ -4,7 +4,7 @@ from ctxvault.core import indexer
 import os
 import warnings
 from ctxvault.core import prune_log as log
-from ctxvault.core.pruning import DUPLICATE, SEMANTIC_REASONS, find_semantic_candidates, text_hash
+from ctxvault.core.pruning import DUPLICATE, SEMANTIC_REASONS, find_semantic_candidates, has_text_hash
 from ctxvault.core.vaults.base import ARCHIVE_DIR, BaseVault
 from ctxvault.models.pruning import Candidate, PruneLogEntry, PruneMode, PrunePolicy, PruneReport, PruneTrigger
 from ctxvault.models.documents import DocumentStatus, SemanticDocumentInfo, DocumentContent, VaultStatus
@@ -186,10 +186,10 @@ class SemanticVault(BaseVault):
         try:
             if not Path(candidate.target).is_file():
                 return "the file is gone"
-            if not expected or text_hash(candidate.target) != expected:
+            if not expected or not has_text_hash(candidate.target, expected):
                 return "changed since it was found"
             kept = candidate.signals.get("kept")
-            if kept and (not Path(str(kept)).is_file() or text_hash(str(kept)) != expected):
+            if kept and (not Path(str(kept)).is_file() or not has_text_hash(str(kept), expected)):
                 return "the copy that stays is gone or changed, so this one is no longer a duplicate"
         except Exception as e:
             return f"could not be read ({e})"
@@ -229,7 +229,7 @@ class SemanticVault(BaseVault):
         destination = (self.vault_path / entry.target).resolve()
         if not archived.is_file():
             raise FileNotFoundError(f"The archived file for {entry.target} is gone from {ARCHIVE_DIR}/{entry.archived_path}.")
-        if entry.text_hash and text_hash(str(archived)) != entry.text_hash:
+        if entry.text_hash and not has_text_hash(str(archived), entry.text_hash):
             raise ValueError(f"{ARCHIVE_DIR}/{entry.archived_path} changed after it was archived; "
                              "look at it before restoring it by hand.")
         if destination.exists():

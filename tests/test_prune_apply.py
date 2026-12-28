@@ -189,6 +189,27 @@ def test_a_restored_document_is_never_archived_again_unattended(vault_dir):
     named = vault_router.prune("test_vault", targets=["a/setup.md"], apply=True)
     assert [(e.target, e.who) for e in named.applied] == [("a/setup.md", "human")] and not old.exists()
 
+def test_a_docx_indexed_by_0_10_2_can_still_be_archived_and_restored(vault_dir, monkeypatch):
+    """That release read a .docx with nothing between its paragraphs, and the
+    hashes in the index and on the log are of that text."""
+    from docx import Document
+    from ctxvault.utils import text_extraction
+    with monkeypatch.context() as earlier:
+        earlier.setattr(text_extraction, "_extract_from_docx", lambda path: "Refund policyFive days")
+        for name, age_days in (("a.docx", 1), ("b.docx", 5)):
+            path = (vault_dir / name).resolve()
+            document = Document()
+            document.add_paragraph("Refund policy")
+            document.add_paragraph("Five days")
+            document.save(str(path))
+            vault().index_file(path)
+            stamp = (NOW - timedelta(days=age_days)).timestamp()
+            os.utime(path, (stamp, stamp))
+
+    report = vault_router.prune("test_vault", targets=["b.docx"], apply=True)
+    assert [e.target for e in report.applied] == ["b.docx"], report.skipped
+    assert vault_router.restore("test_vault", "b.docx").state == "restored"
+
 def test_restore_will_not_overwrite_a_file_written_since(vault_dir):
     put("a.md", "same words", age_days=1)
     copy = put("b.md", "same words", age_days=5)
