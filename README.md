@@ -286,6 +286,7 @@ The full reference lives on the [documentation site](https://filippo-venturini.g
 - [ ] Consolidation quality: an evaluation set and a minimum bar for models
 - [ ] Published LongMemEval results ([#86](https://github.com/Filippo-Venturini/ctxvault/issues/86), [#87](https://github.com/Filippo-Venturini/ctxvault/issues/87)) and a comparison with alternatives ([#16](https://github.com/Filippo-Venturini/ctxvault/issues/16))
 - [ ] Skills learned from experience ([#69](https://github.com/Filippo-Venturini/ctxvault/issues/69), RFC)
+- [ ] Graph-backed semantic memory
 
 ---
 
