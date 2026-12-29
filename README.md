@@ -174,7 +174,7 @@ The ✗ in the CtxVault column are real: there is no graph layer and it does not
 
 ## Examples
 
-Seven scenarios, each with full code and setup instructions.
+Eight scenarios, each with full code and setup instructions.
 
 <!-- --8<-- [start:examples] -->
 | # | Example | What it shows |
@@ -186,6 +186,7 @@ Seven scenarios, each with full code and setup instructions.
 | 05 | [**Procedural Memory**](https://github.com/Filippo-Venturini/ctxvault/tree/main/examples/05-procedural-memory-agent/) | One agent, two vault types, semantic and skill, integrated via MCP. Retrieves knowledge for *what* to say and skills for *how* to say it. |
 | 06 | [**Episodic Memory**](https://github.com/Filippo-Venturini/ctxvault/tree/main/examples/06-episodic-memory/) | One account followed across six months. Facts are superseded instead of overwritten, so the briefing uses only what holds today while April is still reconstructable. |
 | 07 | [**Full Memory Topology**](https://github.com/Filippo-Venturini/ctxvault/tree/main/examples/07-full-memory-topology/) | Everything in one place: three agents, six vaults, all three memory types, access rules, a year of facts replayed with their dates. The capstone example, a small bakery, and the dataset behind the [live demo](https://filippo-venturini.github.io/ctxvault/demo.html). |
+| 08 | [**Consolidation**](https://github.com/Filippo-Venturini/ctxvault/tree/main/examples/08-consolidation/) | Conversations turned into episodes by a local model on Ollama, with no extractor written by hand. Replayed with their dates, plus a dry run that writes nothing. |
 <!-- --8<-- [end:examples] -->
 
 ---
@@ -271,17 +272,21 @@ The full reference lives on the [documentation site](https://filippo-venturini.g
 
 ## Roadmap
 
-- [x] CLI MVP
-- [x] FastAPI server
-- [x] Multi-vault support
+- [x] CLI, HTTP API and MCP server
+- [x] Multi-vault support, local and global, with access control
 - [x] Agent write API
-- [x] MCP server support
-- [x] Access control
 - [x] Typed memory (semantic + procedural vaults)
 - [x] Episodic memory (bi-temporal statements, supersession, time travel)
+- [x] Memory viewer (`ctxvault ui`)
+- [x] Consolidation layer (conversations to facts, with a local model)
+- [x] Index sync before query (opt-in, no watcher)
+- [x] Context pruning
+- [x] Benchmarks: retrieval (BEIR, CoIR) and a LongMemEval harness
+- [ ] Hybrid retrieval, keyword + vector ([#55](https://github.com/Filippo-Venturini/ctxvault/issues/55))
+- [ ] Consolidation quality: an evaluation set and a minimum bar for models
+- [ ] Published LongMemEval results ([#86](https://github.com/Filippo-Venturini/ctxvault/issues/86), [#87](https://github.com/Filippo-Venturini/ctxvault/issues/87)) and a comparison with alternatives ([#16](https://github.com/Filippo-Venturini/ctxvault/issues/16))
+- [ ] Skills learned from experience ([#69](https://github.com/Filippo-Venturini/ctxvault/issues/69), RFC)
 - [ ] Graph-backed semantic memory
-- [ ] File watcher / auto-sync
-- [ ] Context pruning
 
 ---
 

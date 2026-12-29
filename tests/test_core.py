@@ -171,6 +171,14 @@ def test_chunking_markdown_splits_on_headers():
     chunks = chunking(md_text, file_type=".md")
     assert len(chunks) >= 2
 
+@pytest.mark.parametrize("fence", ["```", "~~~~"])
+def test_a_comment_in_a_code_block_is_not_a_markdown_heading(fence):
+    from ctxvault.utils.chuncking import chunking
+    code = f"{fence}bash\n# install deps\npip install x\n# start\nrun\n{fence}"
+    md_text = f"# Setup\n\nRun:\n\n{code}\n\n## Next\n\nDone."
+
+    assert chunking(md_text, file_type=".md") == [f"Setup\nRun:\n\n{code}", "Setup > Next\nDone."]
+
 def test_chunking_backward_compatible():
     from ctxvault.utils.chuncking import chunking
     text = "hello world " * 100
@@ -629,3 +637,245 @@ def test_a_vault_whose_folder_is_gone_can_still_be_purged(mock_vault_config):
     vault_router.purge_vault("test_vault")
 
     assert all(v["name"] != "test_vault" for v in config.get_vaults())
+
+def test_docx_paragraphs_do_not_run_into_each_other(tmp_path):
+    from docx import Document
+    from ctxvault.utils.text_extraction import extract_text
+    path = tmp_path / "policy.docx"
+    document = Document()
+    for paragraph in ("Refund policy", "Refunds take five days", "", "Contact support"):
+        document.add_paragraph(paragraph)
+    document.save(str(path))
+
+    assert extract_text(str(path)) == ("Refund policy\n\nRefunds take five days\n\nContact support", ".docx")
+
+def test_pdf_pages_do_not_run_into_each_other(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from ctxvault.utils import text_extraction
+    pages = [SimpleNamespace(extract_text=lambda text=text: text) for text in ("ends here ", "", "Starts here")]
+    monkeypatch.setattr(text_extraction, "PdfReader", lambda stream: SimpleNamespace(pages=pages))
+
+    assert text_extraction.extract_text(str(tmp_path / "two.pdf")) == ("ends here\nStarts here", ".pdf")
+
+# ── Query-time sync (#56) ───────────────────────────────────────────────────
+
+def test_a_query_leaves_the_index_alone_until_the_vault_asks(mock_vault_config, monkeypatch):
+    from ctxvault.core.vaults.semantic import SemanticVault
+    calls = []
+    monkeypatch.setattr(SemanticVault, "sync_index", lambda self: calls.append("sync") or ([], [], []))
+
+    result = vault_router.query(text="anything", vault_name="test_vault")
+
+    assert calls == []
+    assert result.sync is None
+
+def test_sync_on_query_brings_the_index_up_before_answering(mock_vault_config, monkeypatch):
+    from ctxvault.core.vaults.semantic import SemanticVault
+    from ctxvault.utils.config import set_sync_on_query
+    set_sync_on_query("test_vault", True)
+    changed = str(mock_vault_config / "note.txt")
+    calls = []
+    monkeypatch.setattr(SemanticVault, "sync_index", lambda self: calls.append("sync") or ([changed], [], []))
+
+    result = vault_router.query(text="anything", vault_name="test_vault")
+
+    assert calls == ["sync"]
+    assert result.sync.reindexed == [changed]
+    assert result.sync.changed()
+    assert result.sync.duration_ms >= 0
+
+def test_an_unchanged_vault_is_not_synced_again_on_the_next_query(mock_vault_config, monkeypatch):
+    from ctxvault.core.vaults.semantic import SemanticVault
+    from ctxvault.utils.config import set_sync_on_query
+    set_sync_on_query("test_vault", True)
+    calls = []
+    monkeypatch.setattr(SemanticVault, "sync_index", lambda self: calls.append("sync") or ([], [], []))
+
+    vault_router.query(text="anything", vault_name="test_vault")
+    second = vault_router.query(text="anything", vault_name="test_vault")
+
+    assert len(calls) == 1
+    assert second.sync is None
+
+def test_an_edited_file_makes_the_next_query_sync(mock_vault_config, monkeypatch):
+    import os
+    from ctxvault.core.vaults.semantic import SemanticVault
+    from ctxvault.utils.config import set_sync_on_query
+    set_sync_on_query("test_vault", True)
+    note = mock_vault_config / "note.txt"
+    note.write_text("first")
+    calls = []
+    monkeypatch.setattr(SemanticVault, "sync_index", lambda self: calls.append("sync") or ([], [], []))
+
+    vault_router.query(text="anything", vault_name="test_vault")
+    note.write_text("second")
+    os.utime(note, (1_800_000_000, 1_800_000_000))     # the mtime the fingerprint reads
+    vault_router.query(text="anything", vault_name="test_vault")
+
+    assert len(calls) == 2
+
+def test_a_removed_file_makes_the_next_query_sync(mock_vault_config, monkeypatch):
+    from ctxvault.core.vaults.semantic import SemanticVault
+    from ctxvault.utils.config import set_sync_on_query
+    set_sync_on_query("test_vault", True)
+    note = mock_vault_config / "note.txt"
+    note.write_text("here")
+    calls = []
+    monkeypatch.setattr(SemanticVault, "sync_index", lambda self: calls.append("sync") or ([], [], []))
+
+    vault_router.query(text="anything", vault_name="test_vault")
+    note.unlink()
+    vault_router.query(text="anything", vault_name="test_vault")
+
+    assert len(calls) == 2
+
+def test_an_edit_made_within_the_same_second_as_indexing_is_reindexed(mock_vault_config):
+    """The repro from the review: an edit landing in the same second as the
+    index leaves `indexed_at` and the file's mtime equal once both are floored
+    to a second, so `status()` calls it in sync. The recorded `mtime_ns` is
+    what tells the two apart."""
+    import os
+    from ctxvault.utils.config import set_sync_on_query
+    set_sync_on_query("test_vault", True)
+    note = mock_vault_config / "b.txt"
+    note.write_text("gamma grape")
+    vault_router.index_files(vault_name="test_vault")
+    vault_router.query(text="gamma grape", vault_name="test_vault")      # records the snapshot
+
+    note.write_text("delta durian")                                     # same second, new mtime_ns
+    # Two writes inside one tick of the filesystem clock carry the same mtime,
+    # which a record of mtimes cannot tell apart: give the edit a later one.
+    stat = note.stat()
+    os.utime(note, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
+    result = vault_router.query(text="delta durian", vault_name="test_vault")
+
+    assert result.sync is not None
+    assert str(note) in result.sync.reindexed
+
+def test_the_archive_folder_is_not_part_of_the_sync_check(mock_vault_config):
+    from ctxvault.utils.config import set_sync_on_query
+    set_sync_on_query("test_vault", True)
+    vault_router.query(text="anything", vault_name="test_vault")
+
+    archive = mock_vault_config / ".ctxvault-archive"
+    archive.mkdir(exist_ok=True)
+    (archive / "archived.txt").write_text("old text")
+
+    result = vault_router.query(text="anything", vault_name="test_vault")
+
+    assert result.sync is None            # an archived file is not a change to index
+    assert vault_router.index_status("test_vault").unindexed == []
+
+def test_no_sync_report_when_the_sync_changed_nothing(mock_vault_config, monkeypatch):
+    from ctxvault.core.vaults.semantic import SemanticVault
+    from ctxvault.utils.config import set_sync_on_query
+    set_sync_on_query("test_vault", True)
+    (mock_vault_config / "note.txt").write_text("here")
+    monkeypatch.setattr(SemanticVault, "sync_index", lambda self: ([], [], []))
+
+    result = vault_router.query(text="anything", vault_name="test_vault")
+
+    assert result.sync is None
+
+def test_two_queries_arriving_together_sync_once(mock_vault_config, monkeypatch):
+    import threading
+    import time
+    from ctxvault.core.vaults.semantic import SemanticVault
+    from ctxvault.utils.config import set_sync_on_query
+    set_sync_on_query("test_vault", True)
+    state = {"calls": 0, "active": 0, "peak": 0}
+    guard = threading.Lock()
+
+    def slow_sync(self):
+        with guard:
+            state["calls"] += 1
+            state["active"] += 1
+            state["peak"] = max(state["peak"], state["active"])
+        time.sleep(0.2)
+        with guard:
+            state["active"] -= 1
+        return ["docs/one.txt"], [], []
+
+    monkeypatch.setattr(SemanticVault, "sync_index", slow_sync)
+    start = threading.Barrier(2)
+    answers = []
+
+    def ask():
+        start.wait()
+        answers.append(vault_router.query(text="anything", vault_name="test_vault"))
+
+    threads = [threading.Thread(target=ask) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert len(answers) == 2
+    assert state["calls"] == 1        # the second waited, then found the vault unchanged
+    assert state["peak"] == 1
+    assert sum(1 for answer in answers if answer.sync is not None) == 1
+
+def test_sync_on_query_is_written_only_when_on(mock_vault_config):
+    from ctxvault.utils.config import get_vault_config, set_sync_on_query
+    assert "sync_on_query" not in get_vault_config("test_vault")
+
+    set_sync_on_query("test_vault", True)
+    assert get_vault_config("test_vault")["sync_on_query"] is True
+    assert vault_router.get_vaults()[0]["sync_on_query"] is True
+
+    set_sync_on_query("test_vault", False)
+    assert "sync_on_query" not in get_vault_config("test_vault")
+    assert vault_router.get_vaults()[0]["sync_on_query"] is False
+
+def test_sync_on_query_is_refused_on_a_vault_with_nothing_to_index(mock_episodic_vault_config):
+    from ctxvault.utils.config import set_sync_on_query
+    with pytest.raises(ValueError, match="semantic"):
+        set_sync_on_query("test_episodic_vault", True)
+
+def test_an_interval_spares_the_check_between_queries(mock_vault_config, monkeypatch):
+    from ctxvault.core.vaults.semantic import SemanticVault
+    from ctxvault.utils.config import set_sync_on_query, set_sync_on_query_interval
+    set_sync_on_query("test_vault", True)
+    set_sync_on_query_interval("test_vault", 3600)
+    calls = []
+    monkeypatch.setattr(SemanticVault, "sync_index", lambda self: calls.append("sync") or ([], [], []))
+    note = mock_vault_config / "note.txt"
+    note.write_text("first")
+
+    vault_router.query(text="anything", vault_name="test_vault")
+    note.write_text("second")
+    vault_router.query(text="anything", vault_name="test_vault")
+
+    assert len(calls) == 1        # the second query was inside the interval, so it did not even stat
+
+def test_a_negative_interval_is_refused(mock_vault_config):
+    from ctxvault.utils.config import set_sync_on_query_interval
+    with pytest.raises(ValueError, match="negative"):
+        set_sync_on_query_interval("test_vault", -1)
+
+def test_an_interval_is_written_only_when_set(mock_vault_config):
+    from ctxvault.utils.config import get_vault_config, set_sync_on_query_interval
+    assert get_vault_config("test_vault").get("sync_on_query_interval") is None
+
+    set_sync_on_query_interval("test_vault", 30)
+    assert get_vault_config("test_vault")["sync_on_query_interval"] == 30
+    assert vault_router.get_vaults()[0]["sync_on_query_interval"] == 30
+
+    set_sync_on_query_interval("test_vault", 0)
+    assert "sync_on_query_interval" not in get_vault_config("test_vault")
+
+def test_a_whole_reindex_forgets_the_sync_fingerprint(mock_vault_config, temp_docs, monkeypatch):
+    from ctxvault.core.vaults.semantic import SemanticVault
+    from ctxvault.storage import chroma_store
+    from ctxvault.utils.config import set_sync_on_query
+    set_sync_on_query("test_vault", True)
+    monkeypatch.setattr(SemanticVault, "sync_index", lambda self: ([], [], []))
+    vault_router.query(text="anything", vault_name="test_vault")
+    vault = vault_router.open_vault("test_vault")
+    state = vault._sync_state_path()
+    assert state.is_file()
+
+    chroma_store.get_collection(vault.config).metadata = {"hnsw:space": "l2"}   # an older collection
+    vault.reindex_files()        # the full path rebuilds it
+
+    assert not state.exists()
