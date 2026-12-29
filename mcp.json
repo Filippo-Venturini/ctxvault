@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ctxvault": {
+      "command": "uvx",
+      "args": ["ctxvault", "mcp"]
+    }
+  }
+}
