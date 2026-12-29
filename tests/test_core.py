@@ -171,6 +171,14 @@ def test_chunking_markdown_splits_on_headers():
     chunks = chunking(md_text, file_type=".md")
     assert len(chunks) >= 2
 
+@pytest.mark.parametrize("fence", ["```", "~~~~"])
+def test_a_comment_in_a_code_block_is_not_a_markdown_heading(fence):
+    from ctxvault.utils.chuncking import chunking
+    code = f"{fence}bash\n# install deps\npip install x\n# start\nrun\n{fence}"
+    md_text = f"# Setup\n\nRun:\n\n{code}\n\n## Next\n\nDone."
+
+    assert chunking(md_text, file_type=".md") == [f"Setup\nRun:\n\n{code}", "Setup > Next\nDone."]
+
 def test_chunking_backward_compatible():
     from ctxvault.utils.chuncking import chunking
     text = "hello world " * 100

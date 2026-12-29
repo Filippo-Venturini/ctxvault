@@ -80,10 +80,14 @@ def _chunk_markdown(text: str, chunk_size: int, overlap: int, measure: Measure) 
     strategy, every piece carrying the prefix. Falls back to recursive
     splitting if no markdown headers are found.
     """
-    # Match lines that start with one or more '#' characters followed by a space
-    header_pattern = re.compile(r"^(#{1,6})\s+(.*)", re.MULTILINE)
+    # Match lines that start with one or more '#' characters followed by a
+    # space. A fenced code block (to its closing fence, or the end of the text)
+    # is matched whole first: a '# comment' inside it is not a header.
+    header_pattern = re.compile(
+        r"^ {0,3}(?P<fence>`{3,}|~{3,})[^`\n]*\n(?s:.*?)(?:^ {0,3}(?P=fence)[`~]*[ \t]*$|\Z)"
+        r"|^(?P<level>#{1,6})\s+(?P<title>.*)", re.MULTILINE)
 
-    headers = list(header_pattern.finditer(text))
+    headers = [m for m in header_pattern.finditer(text) if m["level"]]
 
     if not headers:
         return _chunk_recursive(text, chunk_size, overlap, measure)
@@ -101,8 +105,8 @@ def _chunk_markdown(text: str, chunk_size: int, overlap: int, measure: Measure) 
         sections.append(("", preamble))
 
     for i, match in enumerate(headers):
-        level = len(match.group(1))
-        header_text = match.group(2).strip()
+        level = len(match["level"])
+        header_text = match["title"].strip()
 
         # Pop headers from the stack that are at the same level or deeper
         header_stack = [(lvl, txt) for lvl, txt in header_stack if lvl < level]
