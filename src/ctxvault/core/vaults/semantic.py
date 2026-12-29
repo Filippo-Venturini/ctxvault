@@ -239,7 +239,7 @@ class SemanticVault(BaseVault):
             modified = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
             if abs(modified - indexed_at) > _SYNC_SLACK:
                 continue    # clearly older than the index, or already called changed by status()
-            if indexed_hash and text_hash(source) == indexed_hash:
+            if indexed_hash and has_text_hash(source, indexed_hash):
                 continue
             self.reindex_file(file_path=path)
             reindexed.append(source)
