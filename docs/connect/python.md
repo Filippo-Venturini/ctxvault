@@ -1,3 +1,8 @@
+---
+title: "Python client for agent memory, in-process"
+description: "Use CtxVault from Python with no server: open semantic, skill and episodic vaults from a script, a test or an agent and call them directly."
+---
+
 # From Python, in-process
 
 For scripts, tests, pipelines and agents that own their memory: import the client and call the vaults directly, with no server to start.

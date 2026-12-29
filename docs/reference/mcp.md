@@ -1,3 +1,8 @@
+---
+title: "MCP tools reference"
+description: "Every tool the CtxVault MCP server exposes to an agent, with the description the agent reads and its parameters."
+---
+
 # MCP tools
 
 What an agent sees when it is connected to `ctxvault-mcp`: every tool, its description as the agent reads it, and its parameters. To connect a client, see [Through an MCP client](../connect/mcp.md).

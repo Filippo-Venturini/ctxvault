@@ -1,4 +1,6 @@
 ---
+title: "Local memory for AI agents: semantic, skill and episodic vaults on disk"
+description: "CtxVault is an open-source Python library for agent memory that runs entirely on your machine: typed vaults stored as folders, per-agent access control, a history you can query as of any past date, and a CLI, HTTP API and MCP server."
 hide:
   - navigation
   - toc

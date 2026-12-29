@@ -1,3 +1,8 @@
+---
+title: "Examples: RAG, multi-agent memory, skills and episodic memory"
+description: "Eight runnable examples of CtxVault, from one agent with one vault to a multi-agent setup with private and shared vaults of every memory type."
+---
+
 # Examples
 
 Eight runnable scenarios, from one vault and one agent up to every memory type in one topology. Each folder has its code, its data and a README that walks through it.

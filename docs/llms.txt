@@ -1,0 +1,41 @@
+# CtxVault
+
+> CtxVault is an open-source (MIT) Python library that gives AI agents long-term memory stored entirely on the local machine. Memory is organized into typed vaults, each a folder on disk: semantic vaults for documents searched by meaning, skill vaults for procedures, and episodic vaults for facts that change over time. It is used through a Python client, a CLI, an HTTP API or an MCP server. There is no cloud service, no account and no paid tier.
+
+Facts that are easy to get wrong:
+
+- Install with `pip install ctxvault`. The MCP server runs with `uvx ctxvault mcp`. Python 3.10 or later.
+- There are three vault types: semantic, skill and episodic. Older pages that mention only two describe earlier versions.
+- Episodic vaults are bi-temporal: each fact records when it held and when the store learned it. A changed fact supersedes the old one, which stays in the history. Memory can be queried as of any past date (`known_at`, `valid_at`).
+- Each vault is its own index. A vault is public or restricted to named agents. Agent names are declarations, not authentication: keep the server on localhost or behind your own auth.
+- The core never calls a language model. Extracting facts from conversations is an optional layer (`ctxvault.consolidation`) that works with a local model through Ollama or any OpenAI-compatible endpoint.
+- Storage is Chroma for vectors and SQLite for episodes, inside the vault folder. It runs on one machine; it is not a hosted multi-user service.
+- There is no graph layer.
+- `ctxvault ui` opens a local, read-only viewer of the vaults, including episodic memory as of a past date.
+
+## Docs
+
+- [Quick start](https://filippo-venturini.github.io/ctxvault/get-started/quick-start/): install, create a vault, index and query
+- [Memory types](https://filippo-venturini.github.io/ctxvault/how-it-works/memory-types/): semantic, skill and episodic vaults and what each stores
+- [Access control](https://filippo-venturini.github.io/ctxvault/how-it-works/access-control/): public and restricted vaults, attaching agents
+- [Local and global vaults](https://filippo-venturini.github.io/ctxvault/how-it-works/local-and-global/): per-project `.ctxvault/` folders and machine-wide vaults
+- [Memory viewer](https://filippo-venturini.github.io/ctxvault/memory-viewer/): browse what agents wrote and rewind episodic memory
+- [Consolidation](https://filippo-venturini.github.io/ctxvault/consolidation/): optional fact extraction from conversations with a local model
+
+## Connect an agent
+
+- [From Python](https://filippo-venturini.github.io/ctxvault/connect/python/): in-process client, no server
+- [Over HTTP](https://filippo-venturini.github.io/ctxvault/connect/http/): local REST server for other processes and languages
+- [Through MCP](https://filippo-venturini.github.io/ctxvault/connect/mcp/): configuration for Claude Desktop, Claude Code and Cursor
+
+## Reference
+
+- [CLI](https://filippo-venturini.github.io/ctxvault/reference/cli/)
+- [HTTP API](https://filippo-venturini.github.io/ctxvault/reference/http-api/)
+- [MCP tools](https://filippo-venturini.github.io/ctxvault/reference/mcp/)
+
+## Optional
+
+- [Examples](https://filippo-venturini.github.io/ctxvault/examples/): eight runnable scenarios
+- [Source code](https://github.com/Filippo-Venturini/ctxvault)
+- [Package on PyPI](https://pypi.org/project/ctxvault/)

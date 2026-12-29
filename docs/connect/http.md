@@ -1,3 +1,8 @@
+---
+title: "HTTP API server for agent memory"
+description: "Run CtxVault as a local REST server so agents in another process or language can read and write the same memory vaults, including with LangChain and LangGraph."
+---
+
 # Over HTTP
 
 For agents in another process, another language, or another machine, and for more than one process sharing the same vaults: run the HTTP server, and every vault operation is a REST call.

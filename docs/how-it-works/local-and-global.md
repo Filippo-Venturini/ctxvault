@@ -1,3 +1,8 @@
+---
+title: "Local and global vaults: per-project and machine-wide memory"
+description: "Where CtxVault stores memory on disk: a .ctxvault folder per project, like git, or global vaults shared by every project on the machine."
+---
+
 # Local and global vaults
 
 Every vault is registered somewhere, and where it is registered decides who sees it: a project, or the whole machine.

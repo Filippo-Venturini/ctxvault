@@ -1,3 +1,8 @@
+---
+title: "Memory viewer: browse agent memory and rewind it to a past date"
+description: "ctxvault ui opens a local page that shows what your agents wrote, which agent can reach which vault, and the state of episodic memory as of any past date."
+---
+
 # Memory viewer
 
 `ctxvault ui` is the memory, looked at. It opens a page in the browser that reads the same vaults as the CLI, through the same core, so it shows whatever was written through any interface: an agent over MCP, a pipeline over HTTP, you from the terminal. It is read-only and runs entirely on your machine.

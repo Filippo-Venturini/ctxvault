@@ -1,3 +1,8 @@
+---
+title: "CLI reference"
+description: "Every ctxvault command: create vaults, index and query documents, manage skills and episodes, and control which agents can access a vault."
+---
+
 # CLI
 
 All commands require a vault name. A vault lives in the project's `.ctxvault/vaults/<name>/` by default, or in `~/.ctxvault/vaults/<name>/` with `--global`: see [Local and global vaults](../how-it-works/local-and-global.md).

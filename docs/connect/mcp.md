@@ -1,3 +1,8 @@
+---
+title: "MCP memory server for Claude Desktop, Claude Code and Cursor"
+description: "Configure CtxVault as a local MCP server so an agent in Claude Desktop, Claude Code or Cursor gets persistent memory stored in folders on your machine."
+---
+
 # Through an MCP client
 
 For agents that run inside an MCP client, such as Claude Desktop, Claude Code or Cursor: the client starts `ctxvault-mcp` and the agent uses the vaults on its own, with no integration code.
