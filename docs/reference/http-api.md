@@ -1,3 +1,8 @@
+---
+title: "HTTP API reference"
+description: "Every endpoint of the CtxVault REST server for semantic, skill and episodic vaults, with methods and parameters."
+---
+
 # HTTP API
 
 Start the server with `uvicorn ctxvault.api.app:app`, then call it from any language.

@@ -1,3 +1,8 @@
+---
+title: "Access control: memory isolation between agents"
+description: "Make a vault public or restrict it to named agents. Each vault is a separate index, so in a multi-agent system an agent cannot reach memory it is not attached to."
+---
+
 # Access control
 
 A vault is either **public**, open to any agent, or **restricted**, open only to the agents attached to it. Each vault is its own index, so an agent has no way to reach a restricted vault it is not attached to: the boundary is in the storage, not in a filter that every query has to remember to apply.

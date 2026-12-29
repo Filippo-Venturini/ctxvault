@@ -1,3 +1,8 @@
+---
+title: "Memory types: semantic, procedural (skill) and episodic memory"
+description: "How CtxVault separates an agent's long-term memory into semantic vaults for documents, skill vaults for procedures, and episodic vaults for bi-temporal facts that are superseded instead of overwritten."
+---
+
 # Memory types
 
 Classical cognitive architectures, from [ACT-R (Anderson et al., 2004)](https://en.wikipedia.org/wiki/ACT-R) to [CoALA (Sumers et al., 2024)](https://arxiv.org/abs/2309.02427), separate an agent's long-term memory into distinct modules: semantic memory for world knowledge, and procedural memory for skills and behavioral rules. Most agent frameworks ignore this distinction and store everything in a single vector index. CtxVault adds the third module an agent needs to stay coherent over time: episodic memory, for what happened and when.

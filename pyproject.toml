@@ -99,6 +99,7 @@ ctxvault-mcp = "ctxvault.mcp.server:main"
 
 [project.urls]
 Homepage = "https://github.com/Filippo-Venturini/ctxvault"
+Documentation = "https://filippo-venturini.github.io/ctxvault/"
 Repository = "https://github.com/Filippo-Venturini/ctxvault"
 Issues = "https://github.com/Filippo-Venturini/ctxvault/issues"
 

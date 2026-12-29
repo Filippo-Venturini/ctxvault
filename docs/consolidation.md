@@ -1,3 +1,8 @@
+---
+title: "Consolidation: extract facts from conversations with a local model"
+description: "An optional layer that turns a conversation into episodic facts and decides whether each one confirms, refines, contradicts or replaces what is stored, using a local model through Ollama or any OpenAI-compatible endpoint."
+---
+
 # Consolidation
 
 Turn a conversation into episodes, without writing the extractor yourself.

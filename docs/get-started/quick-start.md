@@ -1,3 +1,8 @@
+---
+title: "Quick start: install and create a memory vault"
+description: "Install CtxVault from PyPI, create a vault, index documents and query them from the CLI in a few commands, with no server and no account."
+---
+
 # Quick start
 
 ```bash
