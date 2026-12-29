@@ -734,6 +734,7 @@ def test_an_edit_made_within_the_same_second_as_indexing_is_reindexed(mock_vault
     index leaves `indexed_at` and the file's mtime equal once both are floored
     to a second, so `status()` calls it in sync. The recorded `mtime_ns` is
     what tells the two apart."""
+    import os
     from ctxvault.utils.config import set_sync_on_query
     set_sync_on_query("test_vault", True)
     note = mock_vault_config / "b.txt"
@@ -742,6 +743,10 @@ def test_an_edit_made_within_the_same_second_as_indexing_is_reindexed(mock_vault
     vault_router.query(text="gamma grape", vault_name="test_vault")      # records the snapshot
 
     note.write_text("delta durian")                                     # same second, new mtime_ns
+    # Two writes inside one tick of the filesystem clock carry the same mtime,
+    # which a record of mtimes cannot tell apart: give the edit a later one.
+    stat = note.stat()
+    os.utime(note, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
     result = vault_router.query(text="delta durian", vault_name="test_vault")
 
     assert result.sync is not None

@@ -216,23 +216,33 @@ class SemanticVault(BaseVault):
         """The first sync of a vault with no file record has only `status()`
         to go on, and that comparison keeps a one-second slack. An edit that
         landed inside it would be called in sync and then recorded as synced,
-        so the file would stay stale: compare its mtime to the document's own
-        `indexed_at` without slack this once."""
+        so the file would stay stale.
+
+        The two timestamps cannot settle it: a file's mtime and `indexed_at`
+        come from different clocks, and on Windows a write made just after
+        indexing can carry an mtime at or before it. So a file modified within
+        the slack of its indexing, on either side, is read, and its text is
+        compared to the hash its chunks carry. Chunks indexed before that hash
+        was stored have nothing to compare, and are reindexed."""
+        records = chroma_store.get_all_records(config=self.config, include=["metadatas"])
+        stored: dict[str, tuple[str | None, str | None]] = {}
+        for metadata in records.get("metadatas") or []:
+            if metadata:
+                stored.setdefault(str(metadata["source"]), (metadata.get("indexed_at"), metadata.get("text_hash")))
+
         reindexed = []
-        for doc in self.list_documents():
-            source = str(doc.source)
-            if source in already:
-                continue
-            path = Path(doc.source)
-            if not path.is_file():
-                continue
-            indexed_at = _instant(doc.indexed_at)
-            if indexed_at is None:
+        for source, (indexed_at, indexed_hash) in stored.items():
+            path = Path(source)
+            indexed_at = _instant(indexed_at)
+            if source in already or indexed_at is None or not path.is_file():
                 continue
             modified = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
-            if modified > indexed_at:
-                self.reindex_file(file_path=path)
-                reindexed.append(source)
+            if abs(modified - indexed_at) > _SYNC_SLACK:
+                continue    # clearly older than the index, or already called changed by status()
+            if indexed_hash and text_hash(source) == indexed_hash:
+                continue
+            self.reindex_file(file_path=path)
+            reindexed.append(source)
         return reindexed
 
     def _find_candidates(self, policy: PrunePolicy, reasons: set[str]) -> PruneReport:
