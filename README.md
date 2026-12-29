@@ -21,13 +21,29 @@
 
 ---
 
+### See an agent's memory as it was at any past moment
+
+When an agent gives an answer you did not expect, open its memory as it was when it answered. Like checking out an old commit, but for what an agent remembers.
+
+<div align="center">
+<picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Filippo-Venturini/ctxvault/main/assets/memory_rewind_dark.svg" width="1200">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Filippo-Venturini/ctxvault/main/assets/memory_rewind_light.svg" width="1200">
+    <img alt="A cursor on a timeline is dragged back from today to April 10: one line of the agent's memory gets its earlier value, and one is not there yet" src="https://raw.githubusercontent.com/Filippo-Venturini/ctxvault/main/assets/memory_rewind_light.svg" width="1200">
+</picture>
+</div>
+
+An agent's memory grows and changes with every conversation. CtxVault keeps each change instead of overwriting, so the memory itself contains everything needed to rebuild its state at any past moment. That gives you a way to inspect, and correct, what your agents know or knew.
+
+---
+
 ## What is CtxVault?
 
-Most agent frameworks treat memory as an afterthought: a shared vector store where isolation depends on configuration staying correct and everything, facts and procedures alike, gets embedded into the same undifferentiated index. The agent cannot tell what it knows from how it should act.
+CtxVault is a local memory layer for AI agents: a Python library with a CLI, an HTTP API and an MCP server. Everything it stores stays on your machine, in folders on your disk.
 
-CtxVault is built around a different primitive. Memory is organized into **vaults**: self-contained, directory-backed units with explicit types, one for each kind of memory an agent has. Isolation is structural, the topology is defined explicitly (one vault per agent, a shared knowledge base, private skills for a specific role, or any combination), with access control that determines exactly which agents can reach which vault.
+Memory is organized into **vaults**: self-contained, directory-backed units with explicit types, one for each kind of memory an agent has: documents it searches, procedures it follows, and facts that change over time, which is what the cursor above rewinds. The topology is defined explicitly (one vault per agent, a shared knowledge base, private skills for a specific role, or any combination), with access control that determines exactly which agents can reach which vault.
 
-The result is a memory layer that behaves like real infrastructure: typed, composable, observable, persistent and entirely local.
+Most agent frameworks keep all of this in one shared vector store, where isolation depends on configuration staying correct and facts and procedures end up in the same index. Here the separation is structural.
 
 <div align="center">
   <img 
@@ -47,7 +63,7 @@ Classical cognitive architectures, from [ACT-R (Anderson et al., 2004)](https://
 
 | Vault | Memory | What it holds | How the agent reads it |
 |-------|--------|---------------|------------------------|
-| **Semantic** | Semantic: *what* the agent knows | Documents (PDF, DOCX, MD, TXT), chunked and embedded into a local vector index | By meaning: a query returns the closest chunks, with their source |
+| **Semantic** | Semantic: *what* the agent knows | Documents (PDF, DOCX, MD, TXT, HTML, CSV), chunked and embedded into a local vector index | By meaning: a query returns the closest chunks, with their source |
 | **Skill** | Procedural: *how* the agent acts | Procedures in markdown, each with a name and a description | By name: the agent lists the skills and reads the one it needs |
 | **Episodic** | Episodic: *when* something was true | Statements with two timelines: when they hold in the world, and when the vault learned it | By entity, validity and source, as of today or any past instant |
 
@@ -97,7 +113,7 @@ Agents lose all context when a session ends. CtxVault gives them a knowledge bas
 
 ### Observable and human-controllable
 
-When agents write to memory autonomously, visibility into what they write is not a debugging feature: it is the foundation of a trustworthy system. Whatever an agent wrote, through any interface, you can look at it three ways, and add to it yourself.
+Agents write to memory on their own. Whatever an agent wrote, through any interface, you can look at it three ways, and add to it yourself.
 
 **On disk.** Every vault is a plain directory on your machine, readable and editable with any tool. Drop a document into a semantic vault or a skill into a skill vault, index it, and the agent sees it next to what it wrote on its own.
 
@@ -160,7 +176,7 @@ Whichever door wrote it, `ctxvault ui` shows it: the viewer reads the same vault
 |--|----------|--------------------|------------------|------|----------------|
 | Runs without cloud services | ✓ | ✓ | ✓ | self-hosted | self-hosted, plus a graph database |
 | MCP server | ✓ | you build it | ✗ | ✓ | ✓ |
-| Automatic fact extraction from conversations | ✗ (the agent decides what to write) | you build it | ✗ | ✓ | ✓ |
+| Automatic fact extraction from conversations | opt-in, with a local model | you build it | ✗ | ✓ | ✓ |
 | Distinct memory types (semantic, procedural, episodic) | ✓ | you build it | ✗ | ✗ | ✗ |
 | Bi-temporal facts (valid time and transaction time) | ✓ | you build it | ✗ | partial | ✓ |
 | Graph-structured memory (entities and relations) | ✗ (planned) | you build it | ✗ | ✓ | ✓ |
@@ -168,7 +184,7 @@ Whichever door wrote it, `ctxvault ui` shows it: the viewer reads the same vault
 | Storage as plain files on disk | ✓ | ✓ | ✗ | ✗ | ✗ (graph database) |
 | Inspection UI | local | ✗ | ✗ | hosted | ✗ |
 
-The ✗ in the CtxVault column are real: there is no graph layer and it does not extract facts for you. The ✓ are what it was built for: memory types, time, access control, and storage you can open as a folder.
+The ✗ in the CtxVault column is real: there is no graph layer. Fact extraction is an optional layer you turn on, not something the core does on its own. The ✓ are what it was built for: memory types, time, access control, and storage you can open as a folder.
 
 ---
 
