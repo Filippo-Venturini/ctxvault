@@ -87,19 +87,20 @@ def _extract_from_md(path: str)->str:
     except Exception as e:
         raise ExtractionError(f"Failed to extract .md {path}: {e}")
 
-def _extract_from_pdf(path: str)->str:
+def _extract_from_pdf(path: str, separator: str = '\n')->str:
+    # A sentence can run on over a page break, so pages are lines, not paragraphs.
     try:
         reader = PdfReader(stream=path)
-        pdf_content = ''.join([(p.extract_text() or '').strip() for p in reader.pages])
-        return pdf_content
+        pages = [(p.extract_text() or '').strip() for p in reader.pages]
+        return separator.join(page for page in pages if page)
     except Exception as e:
         raise ExtractionError(f"Failed to extract .pdf {path}: {e}")
 
-def _extract_from_docx(path: str)->str:
+def _extract_from_docx(path: str, separator: str = '\n\n')->str:
     try:
         f = open(file=path, mode='rb')
         document = Document(f)
-        docx_content = ''.join([p.text.strip() for p in document.paragraphs if p.text.strip])
+        docx_content = separator.join([p.text.strip() for p in document.paragraphs if p.text.strip()])
         f.close()
         return docx_content
     except Exception as e:
@@ -170,3 +171,15 @@ def extract_text(path: str)-> tuple[str, str]:
         return _extract_from_html(path=path), suffix
     elif suffix == '.csv':
         return _extract_from_csv(path=path), suffix
+
+
+def extract_text_unseparated(path: str)-> str | None:
+    """A .pdf or .docx as CtxVault read it up to 0.10.2, with nothing between
+    its pages or paragraphs; None for any other type. Text hashes stored then
+    are of this text."""
+    suffix = PurePosixPath(path).suffix
+    if suffix == '.pdf':
+        return _extract_from_pdf(path=path, separator='')
+    if suffix == '.docx':
+        return _extract_from_docx(path=path, separator='')
+    return None

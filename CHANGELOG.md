@@ -25,6 +25,7 @@ All notable changes to CtxVault are documented here. The format follows
 - LongMemEval episodic replay uses the default embedding model when `--embedding-model` is omitted, including consolidation candidate lookup and combined facts, matching the model recorded in the manifest (#84).
 - Indexing a file again (`index`, `reindex --stale`) keeps the agent metadata its chunks carry. In 0.10.0 it was dropped, so an agent-written document came back as human-written. A `write_doc` is a new write and still carries only the metadata it is given.
 - `write_doc` refuses a path inside `.ctxvault-archive/`, which would have been written but never indexed (#17).
+- **Words no longer run together in `.docx` and `.pdf` documents.** Paragraphs of a `.docx` and pages of a `.pdf` were joined with nothing between them (`Refund policyRefunds take five days`), in the text agents read and in what is embedded. Reindex a vault to correct documents already in it. Documents archived by an earlier version can still be restored.
 - **A `# comment` in a fenced code block of a markdown document is no longer read as a heading.** It cut the block into separate chunks, dropped the `#`, and put the comment in the heading path of the text after it. Reindex a vault to correct documents already in it.
 
 ## [0.10.0] - 2026-11-19

@@ -15,7 +15,7 @@ from ctxvault.core.identifiers import get_text_hash
 from ctxvault.models.pruning import Candidate, PruneAction, PruneMode, PrunePolicy, PruneReport, ReasonSpec
 from ctxvault.storage import chroma_store
 from ctxvault.utils.metadata_builder import BUILT_IN_METADATA_KEYS
-from ctxvault.utils.text_extraction import extract_text
+from ctxvault.utils.text_extraction import extract_text, extract_text_unseparated
 
 DUPLICATE = "duplicate"                  # the same document under two paths
 DUPLICATE_PARTIAL = "duplicate_partial"  # two documents that share passages
@@ -107,6 +107,14 @@ def text_hash(path: str) -> str:
     """The file's text hashed as the indexer hashes it (`get_text_hash`)."""
     text, _ = extract_text(path)
     return get_text_hash(text)
+
+def has_text_hash(path: str, expected: str) -> bool:
+    """Whether the file still has the text `expected` was made from, by this
+    version or by an earlier one."""
+    if text_hash(path) == expected:
+        return True
+    earlier = extract_text_unseparated(path)
+    return earlier is not None and get_text_hash(earlier) == expected
 
 def _load_documents(config: dict, with_embeddings: bool, where: dict | None = None) -> list[_Doc]:
     include = ["metadatas", "documents"] + (["embeddings"] if with_embeddings else [])
