@@ -32,7 +32,8 @@ BOLD, DIM, GREEN, YELLOW, RESET = "\033[1m", "\033[2m", "\033[32m", "\033[33m", 
 # turn dates it, and consolidate(..., at=) dates the run.
 SESSIONS = [
     ("2026-03-02T18:00:00+00:00", [
-        {"speaker": "Giulia", "text": "I live in Lisbon and I work at Brightline as a product designer.", "at": "2026-03-02T18:00:00+00:00"},
+        {"speaker": "Giulia", "text": "I live in Lisbon.", "at": "2026-03-02T18:00:00+00:00"},
+        {"speaker": "Giulia", "text": "I work at Brightline as a product designer.", "at": "2026-03-02T18:00:30+00:00"},
         {"speaker": "Giulia", "text": "I am vegetarian, so no meat in the restaurant booking please.", "at": "2026-03-02T18:01:00+00:00"},
     ]),
     ("2026-04-14T09:30:00+00:00", [
