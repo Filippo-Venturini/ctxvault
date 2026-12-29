@@ -4,6 +4,8 @@ The suite's Chroma mock returns a fixed document, so it cannot tell whether an
 answer came from the old or the new file. This small collection stores what was
 upserted and answers from it, which is what the freshness assertion needs.
 """
+import os
+
 from ctxvault.core import vault_router
 from ctxvault.utils.config import set_sync_on_query
 
@@ -77,6 +79,10 @@ def test_an_edit_after_a_recorded_query_is_reindexed(mock_vault_config, monkeypa
     vault_router.query(text="version", vault_name="test_vault")
 
     note.write_text("the second version")
+    # Two writes inside one tick of the filesystem clock carry the same mtime,
+    # which a record of mtimes cannot tell apart: give the edit a later one.
+    stat = note.stat()
+    os.utime(note, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
     result = vault_router.query(text="version", vault_name="test_vault")
 
     assert result.sync is not None and result.sync.reindexed == [str(note)]
