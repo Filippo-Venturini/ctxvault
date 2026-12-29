@@ -1,8 +1,18 @@
-import logging
-from typing import Callable
+"""The embedding model of a vault: loading it, counting its tokens, embedding.
 
-import transformers
-from sentence_transformers import SentenceTransformer
+The model libraries take seconds to import, and most of what touches a vault
+never embeds anything (a CLI listing, an episodic read, the API starting up).
+They are therefore imported where a model is first loaded, in `get_model`, so
+that importing this module, for a constant or a signature, costs nothing.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Callable
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 # How much of a chunk is repeated at the start of the next one, as a share of
@@ -19,6 +29,9 @@ def get_model(model_name: str | None = None) -> SentenceTransformer:
     name = model_name or DEFAULT_EMBEDDING_MODEL
     model = _MODELS.get(name)
     if model is None:
+        import transformers
+        from sentence_transformers import SentenceTransformer
+
         loggers = [
             "sentence_transformers",
             "transformers",
