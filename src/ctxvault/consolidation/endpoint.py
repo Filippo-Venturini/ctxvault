@@ -152,20 +152,21 @@ class OpenAICompatibleModel:
         self.timeout = timeout
         self.usage_callback = usage_callback
         self.last_extraction_unparseable = False
-    def build_extract_messages(self, turns: list[Turn]) -> list[dict[str, str]]:
+
+    def _extract_messages(self, turns: list[Turn]) -> list[dict[str, str]]:
         """Messages for extraction: fixed instructions first, conversation last."""
         return [
             {"role": "system", "content": self.prompts.extract},
             {"role": "user", "content": _conversation(turns)},
         ]
 
-    def build_relate_messages(self, claim: Claim, candidates: list[Episode]) -> list[dict[str, str]]:
+    def _relate_messages(self, claim: Claim, candidates: list[Episode]) -> list[dict[str, str]]:
         """Messages for relation: fixed instructions first, comparison last."""
         return [
             {"role": "system", "content": self.prompts.relate},
             {"role": "user", "content": _comparison(claim, candidates)},
         ]
-    
+
 
     def _chat(self, messages: list[dict[str, str]], *, stage: str) -> str:
         body: dict[str, Any] = {
@@ -198,12 +199,11 @@ class OpenAICompatibleModel:
 
     def extract(self, turns: list[Turn]) -> list[Any]:
         self.last_extraction_unparseable = False
-        answer = _parse_json(self._chat(self.build_extract_messages(turns), stage="extract"))
+        answer = _parse_json(self._chat(self._extract_messages(turns), stage="extract"))
         if isinstance(answer, dict):
             answer = answer.get("claims")
         self.last_extraction_unparseable = not isinstance(answer, list)
         return answer if isinstance(answer, list) else []
 
     def relate(self, claim: Claim, candidates: list[Episode]) -> Any:
-        return _parse_json(self._chat(self.build_relate_messages(claim, candidates), stage="relate"))
-      
+        return _parse_json(self._chat(self._relate_messages(claim, candidates), stage="relate"))

@@ -215,14 +215,16 @@ class TestUsageAndDiagnostics:
         with pytest.raises(ModelEndpointError):
             model.extract([])
         assert seen == []
+
+
 class TestPromptCacheOrder:
     def test_extract_keeps_fixed_instructions_first(self):
         model = OpenAICompatibleModel("m")
         turns_a = [endpoint.Turn(speaker="Giuseppe", text="I moved to Mestre in March.", at=MARCH)]
         turns_b = [endpoint.Turn(speaker="Maria", text="I like hiking near Turin.", at=MARCH)]
 
-        first = model.build_extract_messages(turns_a)
-        second = model.build_extract_messages(turns_b)
+        first = model._extract_messages(turns_a)
+        second = model._extract_messages(turns_b)
 
         assert first[0] == second[0] == {"role": "system", "content": model.prompts.extract}
         assert first[1]["content"] != second[1]["content"]
@@ -233,8 +235,9 @@ class TestPromptCacheOrder:
         candidate = Episode(id="abc123", content="Giuseppe lives in Venezia", valid_from="2025-01-01T00:00:00+00:00", recorded_at="2025-01-01T00:00:00+00:00")
         other = Episode(id="def456", content="Maria likes hiking", valid_from="2025-01-01T00:00:00+00:00", recorded_at="2025-01-01T00:00:00+00:00")
 
-        first = model.build_relate_messages(claim, [candidate])
-        second = model.build_relate_messages(claim, [other])
+        first = model._relate_messages(claim, [candidate])
+        second = model._relate_messages(claim, [other])
 
         assert first[0] == second[0] == {"role": "system", "content": model.prompts.relate}
         assert first[1]["content"] != second[1]["content"]
+        
